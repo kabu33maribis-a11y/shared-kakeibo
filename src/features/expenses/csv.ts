@@ -1,9 +1,17 @@
 import {
   CATEGORY_META,
+  UTILITY_META,
   type Expense,
   type MemberKey,
 } from "@/types";
 import { filterByMonth } from "./settlement";
+import { resolveUtilityType } from "./utility";
+
+function categoryLabel(expense: Expense): string {
+  const label = CATEGORY_META[expense.category]?.label ?? expense.category;
+  const utilityType = resolveUtilityType(expense);
+  return utilityType ? `${label}(${UTILITY_META[utilityType].label})` : label;
+}
 
 const CSV_HEADERS = [
   "日付",
@@ -39,7 +47,7 @@ export function buildMonthlyExpensesCsv(
   const rows = monthly.map((expense) =>
     [
       expense.date,
-      CATEGORY_META[expense.category]?.label ?? expense.category,
+      categoryLabel(expense),
       expense.title,
       expense.amount,
       memberLabels[expense.paidBy],

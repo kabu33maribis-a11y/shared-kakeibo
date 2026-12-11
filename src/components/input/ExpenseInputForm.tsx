@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { CategoryGrid } from "@/components/input/CategoryGrid";
 import { PayerToggle } from "@/components/input/PayerToggle";
+import { UtilityTypeSelector } from "@/components/input/UtilityTypeSelector";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,10 +15,20 @@ import {
   resolveAmountInput,
 } from "@/features/expenses/expression";
 import { addExpenses } from "@/features/expenses/expense_service";
-import { dateStringForYearMonth } from "@/features/expenses/settlement";
+import {
+  dateStringForYearMonth,
+  filterByMonth,
+} from "@/features/expenses/settlement";
+import { recordedUtilityTypes } from "@/features/expenses/utility";
 import { subscribeStores } from "@/features/stores/store_service";
 import { scheduleKeepInputVisible } from "@/lib/keep_input_visible";
-import type { ExpenseCategory, MemberKey, Store } from "@/types";
+import {
+  UTILITY_META,
+  type ExpenseCategory,
+  type MemberKey,
+  type Store,
+  type UtilityType,
+} from "@/types";
 
 function handleFieldFocus(event: { target: EventTarget }) {
   if (event.target instanceof HTMLElement) {
@@ -37,14 +48,22 @@ interface ExpenseRow {
   title: string;
   titleMode: TitleMode;
   note: string;
+  utilityType: UtilityType | null;
 }
 
 function createExpenseRow(id: number): ExpenseRow {
-  return { id, amountInput: "", title: "", titleMode: "store", note: "" };
+  return {
+    id,
+    amountInput: "",
+    title: "",
+    titleMode: "store",
+    note: "",
+    utilityType: null,
+  };
 }
 
 export function ExpenseInputForm({ yearMonth }: ExpenseInputFormProps) {
-  const { group, memberKey, memberLabels } = useAuth();
+  const { group, memberKey, memberLabels, expenses } = useAuth();
   const nextRowId = useRef(1);
   const [rows, setRows] = useState<ExpenseRow[]>(() => [createExpenseRow(0)]);
   const [stores, setStores] = useState<Store[]>([]);
@@ -53,6 +72,10 @@ export function ExpenseInputForm({ yearMonth }: ExpenseInputFormProps) {
   const [category, setCategory] = useState<ExpenseCategory>("food");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const isUtility = category === "utility";
+  const recordedUtilities = recordedUtilityTypes(
+    filterByMonth(expenses, yearMonth),
+  );
 
   useEffect(() => {
     if (!group) {
@@ -85,6 +108,11 @@ export function ExpenseInputForm({ yearMonth }: ExpenseInputFormProps) {
 
   const removeRow = (id: number) => {
     setRows((currentRows) => currentRows.filter((row) => row.id !== id));
+    setMessage(null);
+  };
+
+  const handleCategoryChange = (next: ExpenseCategory) => {
+    setCategory(next);
     setMessage(null);
   };
 
@@ -141,6 +169,15 @@ export function ExpenseInputForm({ yearMonth }: ExpenseInputFormProps) {
       setMessage(`支出 ${invalidIndex + 1} に0より大きい金額を入力してください。`);
       return;
     }
+    if (isUtility) {
+      const missingIndex = rows.findIndex((row) => !row.utilityType);
+      if (missingIndex !== -1) {
+        setMessage(
+          `支出 ${missingIndex + 1} の内訳（電気・ガス・水道・WiFi）を選んでください。`,
+        );
+        return;
+      }
+    }
 
     setSaving(true);
     setMessage(null);
@@ -149,14 +186,21 @@ export function ExpenseInputForm({ yearMonth }: ExpenseInputFormProps) {
       const date = dateStringForYearMonth(yearMonth);
       await addExpenses(
         group.id,
-        resolvedRows.map((row) => ({
-          date,
-          category,
-          title: row.title.trim(),
-          amount: row.amount!,
-          paidBy,
-          note: row.note.trim() || undefined,
-        })),
+        resolvedRows.map((row) => {
+          const utilityType =
+            isUtility && row.utilityType ? row.utilityType : undefined;
+          return {
+            date,
+            category,
+            title:
+              row.title.trim() ||
+              (utilityType ? UTILITY_META[utilityType].label : ""),
+            amount: row.amount!,
+            paidBy,
+            note: row.note.trim() || undefined,
+            utilityType,
+          };
+        }),
       );
       resetForm();
       setMessage(`${rows.length}件保存しました`);
@@ -170,6 +214,8 @@ export function ExpenseInputForm({ yearMonth }: ExpenseInputFormProps) {
   };
 
   const missingAmount = rows.some((row) => isAmountMissing(row.amountInput));
+  const missingUtilityType =
+    isUtility && rows.some((row) => !row.utilityType);
 
   return (
     <>
@@ -267,6 +313,17 @@ export function ExpenseInputForm({ yearMonth }: ExpenseInputFormProps) {
                   )}
                 </div>
 
+                {isUtility && (
+                  <UtilityTypeSelector
+                    value={row.utilityType}
+                    recorded={recordedUtilities}
+                    onChange={(utilityType) => {
+                      updateRow(row.id, { utilityType });
+                      setMessage(null);
+                    }}
+                  />
+                )}
+
                 {rows.length > 1 && (
                   <div className="flex justify-end">
                     <Button
@@ -285,7 +342,7 @@ export function ExpenseInputForm({ yearMonth }: ExpenseInputFormProps) {
             ))}
           </div>
 
-          <CategoryGrid value={category} onChange={setCategory} />
+          <CategoryGrid value={category} onChange={handleCategoryChange} />
         </CardContent>
 
       </Card>
@@ -297,10 +354,12 @@ export function ExpenseInputForm({ yearMonth }: ExpenseInputFormProps) {
         >
           <Button
             className={`h-10 w-full rounded-xl shadow-sm ${
-              missingAmount ? "disabled:opacity-100" : ""
+              missingAmount || missingUtilityType ? "disabled:opacity-100" : ""
             }`}
-            variant={missingAmount ? "secondary" : "default"}
-            disabled={saving || missingAmount}
+            variant={
+              missingAmount || missingUtilityType ? "secondary" : "default"
+            }
+            disabled={saving || missingAmount || missingUtilityType}
             onClick={() => {
               void handleSave();
             }}
@@ -309,7 +368,9 @@ export function ExpenseInputForm({ yearMonth }: ExpenseInputFormProps) {
               ? "保存中..."
               : missingAmount
                 ? "金額を入力してください。"
-                : `${rows.length}件を保存する`}
+                : missingUtilityType
+                  ? "電気・ガス・水道・WiFiを選んでください。"
+                  : `${rows.length}件を保存する`}
           </Button>
 
           {message && (

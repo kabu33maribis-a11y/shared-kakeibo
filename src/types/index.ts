@@ -11,6 +11,37 @@ export type ExpenseCategory =
   | "utility"
   | "other";
 
+/** 光熱費の内訳。毎月すべて記入される前提 */
+export type UtilityType = "electricity" | "gas" | "water" | "wifi";
+
+export const UTILITY_TYPES: UtilityType[] = [
+  "electricity",
+  "gas",
+  "water",
+  "wifi",
+];
+
+export const UTILITY_META: Record<
+  UtilityType,
+  { label: string; emoji: string; aliases: string[] }
+> = {
+  electricity: { label: "電気", emoji: "⚡", aliases: ["電気", "電気代"] },
+  gas: { label: "ガス", emoji: "🔥", aliases: ["ガス", "ガス代"] },
+  water: { label: "水道", emoji: "🚰", aliases: ["水道", "水道代"] },
+  wifi: {
+    label: "WiFi",
+    emoji: "📶",
+    aliases: ["wifi", "wi-fi", "ネット", "インターネット"],
+  },
+};
+
+export function isUtilityType(value: unknown): value is UtilityType {
+  return (
+    typeof value === "string" &&
+    (UTILITY_TYPES as string[]).includes(value)
+  );
+}
+
 export interface GroupMembers {
   member1: string | null;
   member2: string | null;
@@ -37,6 +68,8 @@ export interface Expense {
   amount: number;
   paidBy: MemberKey;
   note?: string;
+  /** category が utility のときの内訳 */
+  utilityType?: UtilityType;
   createdAt: Timestamp;
 }
 

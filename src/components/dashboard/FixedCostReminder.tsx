@@ -9,6 +9,7 @@ import { useAuth } from "@/features/auth/auth_context";
 import { addExpenses } from "@/features/expenses/expense_service";
 import { parseAmountInput } from "@/features/expenses/expression";
 import { dateStringForYearMonth } from "@/features/expenses/settlement";
+import { utilityTypeFromName } from "@/features/expenses/utility";
 import {
   pendingFixedCosts,
   skipFixedCost,
@@ -63,6 +64,10 @@ export function FixedCostReminder({
 
     setBusyId(cost.id);
     setError(null);
+    const utilityType =
+      cost.category === "utility"
+        ? (utilityTypeFromName(cost.name) ?? undefined)
+        : undefined;
     try {
       await addExpenses(group.id, [
         {
@@ -71,6 +76,7 @@ export function FixedCostReminder({
           title: cost.name,
           amount,
           paidBy: cost.paidBy,
+          utilityType,
         },
       ]);
     } catch (e) {

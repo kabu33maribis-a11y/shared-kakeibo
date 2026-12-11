@@ -7,7 +7,8 @@ import { useAuth } from "@/features/auth/auth_context";
 import { deleteExpense } from "@/features/expenses/expense_service";
 import { cn } from "@/lib/utils";
 import type { Expense } from "@/types";
-import { CATEGORY_META } from "@/types";
+import { CATEGORY_META, UTILITY_META } from "@/types";
+import { resolveUtilityType } from "@/features/expenses/utility";
 
 interface ExpenseCardProps {
   expense: Expense;
@@ -24,6 +25,8 @@ export function ExpenseCard({
 }: ExpenseCardProps) {
   const { memberLabels, group } = useAuth();
   const category = CATEGORY_META[expense.category];
+  const utilityType = resolveUtilityType(expense);
+  const emoji = utilityType ? UTILITY_META[utilityType].emoji : category?.emoji;
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +117,7 @@ export function ExpenseCard({
         </span>
       )}
       <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-xl">
-        {category.emoji}
+        {emoji}
       </div>
       <div className="min-w-0 flex-1 text-left">
         <p className="truncate text-sm font-semibold">
