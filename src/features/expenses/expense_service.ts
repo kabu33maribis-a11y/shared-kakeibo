@@ -13,7 +13,7 @@ import {
 import { getFirestoreDb } from "@/lib/firebase";
 import { moveDateToYearMonth } from "@/features/expenses/settlement";
 import type { Expense, ExpenseInput } from "@/types";
-import { normalizeMemberKey } from "@/types";
+import { isUtilityType, normalizeMemberKey } from "@/types";
 
 function mapExpenseDocument(
   id: string,
@@ -27,6 +27,7 @@ function mapExpenseDocument(
     amount: Number(data.amount ?? 0),
     paidBy: normalizeMemberKey(data.paidBy) ?? "member1",
     note: data.note ? String(data.note) : undefined,
+    utilityType: isUtilityType(data.utilityType) ? data.utilityType : undefined,
     createdAt: data.createdAt as Expense["createdAt"],
   };
 }
@@ -90,10 +91,11 @@ export async function addExpenses(groupId: string, inputs: ExpenseInput[]) {
   const batch = writeBatch(db);
 
   inputs.forEach((input) => {
-    const { note, ...requiredFields } = input;
+    const { note, utilityType, ...requiredFields } = input;
     batch.set(doc(expensesRef), {
       ...requiredFields,
       ...(note === undefined ? {} : { note }),
+      ...(utilityType === undefined ? {} : { utilityType }),
       createdAt: serverTimestamp(),
     });
   });
