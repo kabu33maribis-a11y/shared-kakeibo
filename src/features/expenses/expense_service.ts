@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocsFromServer,
   onSnapshot,
   orderBy,
   query,
@@ -118,4 +119,22 @@ export function subscribeExpenses(
     );
     callback(expenses);
   });
+}
+
+/** キャッシュを使わずサーバーから最新の明細を取得する */
+export async function fetchExpensesFromServer(
+  groupId: string,
+): Promise<Expense[]> {
+  const expensesRef = collection(
+    getFirestoreDb(),
+    "groups",
+    groupId,
+    "expenses",
+  );
+  const snapshot = await getDocsFromServer(
+    query(expensesRef, orderBy("date", "desc")),
+  );
+  return snapshot.docs.map((document) =>
+    mapExpenseDocument(document.id, document.data()),
+  );
 }

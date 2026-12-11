@@ -20,7 +20,10 @@ import {
   isAdminEmail,
   upsertUserProfile,
 } from "@/features/auth/user_service";
-import { subscribeExpenses } from "@/features/expenses/expense_service";
+import {
+  fetchExpensesFromServer,
+  subscribeExpenses,
+} from "@/features/expenses/expense_service";
 import { isFirebaseConfigured } from "@/lib/firebase";
 import type { Expense, Group, MemberKey } from "@/types";
 import { getMemberLabels } from "@/types";
@@ -37,6 +40,7 @@ interface AuthContextValue {
   accessDeniedMessage: string | null;
   clearAccessDeniedMessage: () => void;
   refreshGroup: () => Promise<void>;
+  refreshExpenses: () => Promise<void>;
   setGroup: (group: Group | null) => void;
 }
 
@@ -153,6 +157,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, [firebaseReady]);
 
+  const refreshExpenses = useCallback(async () => {
+    if (!group) {
+      return;
+    }
+    const [latest] = await Promise.all([
+      fetchExpensesFromServer(group.id),
+      refreshGroup(),
+    ]);
+    setRawExpenses(latest);
+  }, [group, refreshGroup]);
+
   useEffect(() => {
     if (!group) {
       setRawExpenses([]);
@@ -185,6 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       accessDeniedMessage,
       clearAccessDeniedMessage,
       refreshGroup,
+      refreshExpenses,
       setGroup,
     }),
     [
@@ -199,6 +215,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       accessDeniedMessage,
       clearAccessDeniedMessage,
       refreshGroup,
+      refreshExpenses,
     ],
   );
 

@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckSquare, Download, FolderInput, X } from "lucide-react";
+import {
+  CheckSquare,
+  Download,
+  FolderInput,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ExpenseList } from "@/components/history/ExpenseCard";
 import { FixedCostStatus } from "@/components/history/FixedCostStatus";
@@ -14,6 +20,7 @@ import {
   buildMonthlyExpensesCsv,
   downloadCsv,
 } from "@/features/expenses/csv";
+import { cn } from "@/lib/utils";
 import { moveExpensesToMonth } from "@/features/expenses/expense_service";
 import {
   formatMonthLabel,
@@ -23,7 +30,7 @@ import {
 import type { HistoryFilter } from "@/types";
 
 export default function HistoryPage() {
-  const { expenses, memberLabels, group } = useAuth();
+  const { expenses, memberLabels, group, refreshExpenses } = useAuth();
 
   const filters = useMemo(
     (): { value: HistoryFilter; label: string }[] => [
@@ -46,6 +53,8 @@ export default function HistoryPage() {
     shiftYearMonth(formatYearMonth(new Date()), -1),
   );
   const [actionError, setActionError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
 
   const monthExpenses = useMemo(
     () => expenses.filter((expense) => expense.date.startsWith(selectedMonth)),
@@ -74,6 +83,18 @@ export default function HistoryPage() {
       setActionError(null);
     }
   }, [selectionMode]);
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    setRefreshError(null);
+    try {
+      await refreshExpenses();
+    } catch {
+      setRefreshError("更新に失敗しました。通信状況を確認してください。");
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   function handleExportCsv() {
     const csv = buildMonthlyExpensesCsv(
@@ -173,6 +194,20 @@ export default function HistoryPage() {
         <div className="flex shrink-0 gap-1.5">
           <Button
             type="button"
+            variant="outline"
+            size="icon-sm"
+            className="rounded-xl"
+            disabled={refreshing || selectionMode}
+            onClick={() => {
+              void handleRefresh();
+            }}
+            aria-label="最新の明細に更新"
+            title="最新の明細に更新"
+          >
+            <RefreshCw className={cn(refreshing && "animate-spin")} />
+          </Button>
+          <Button
+            type="button"
             variant={selectionMode ? "default" : "outline"}
             size="sm"
             className="rounded-xl"
@@ -206,6 +241,10 @@ export default function HistoryPage() {
           )}
         </div>
       </div>
+
+      {refreshError && (
+        <p className="text-xs text-destructive">{refreshError}</p>
+      )}
 
       {selectionMode && filteredExpenses.length > 0 && (
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
