@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { FixedCostReminder } from "@/components/dashboard/FixedCostReminder";
 import { SettlementCard } from "@/components/dashboard/DashboardWidgets";
+import { RecentExpenses } from "@/components/dashboard/RecentExpenses";
 import { ExpenseInputForm } from "@/components/input/ExpenseInputForm";
 import { MonthSwitcher } from "@/components/MonthSwitcher";
 import { Card, CardContent } from "@/components/ui/card";
@@ -51,6 +52,8 @@ export default function DashboardPage() {
       />
 
       <ExpenseInputForm yearMonth={selectedMonth} />
+
+      <RecentExpenses expenses={expenses} memberLabels={memberLabels} />
     </AppShell>
   );
 }
